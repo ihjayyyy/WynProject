@@ -176,8 +176,8 @@ const actionItems = useMemo(
           }
 
           if (isTransferred && isAllowed(PageName, 'r')) {
-            var lbl = (item.transferFromType === 'Warehouse' && item.transferToType === 'Project') ? "Print MRT" :
-                      (item.transferFromType === 'Project' && item.transferToType === 'Warehouse') ? "Print RIV" :
+            var lbl = (item.transferFromType === 'Warehouse' && item.transferToType === 'Project') ? "Print RIV" :
+                      (item.transferFromType === 'Project' && item.transferToType === 'Warehouse') ? "Print MRT" :
                       "Print Document"; 
             itemsFor.push(
               { key: 'viewpdf', label: lbl, icon: <FiFileText size={14} />, onClick: () => printMaterialTransfer_byId(item.id) }

@@ -67,6 +67,21 @@ async function getProposalById(id) {
     }
 }
 
+async function getProposalJO(id) {
+    if (!id) return { data: null, error: 'Missing id' };
+    try {
+        const url = `${API_BASE_URL}/GetProposalJO/${id}`;
+        const res = await authenticatedFetch(url, {
+            method: 'GET',
+            headers: { Accept: '*/*' },
+        });
+        const json = await res.json();
+        return { data: json && json.value ? json.value : json, error: null };
+    } catch (error) {
+        return { data: null, error: error?.message || error };
+    }
+}
+
 async function printProposal_byId(id) {
     if (!id) return { data: null, error: 'Missing id' };
     try {
@@ -306,7 +321,8 @@ export {
     reviseProposal,
     createRevisedProposal,
     printProposalBreakdown_Simple_byId,
-    printProposalBreakdown_Detailed_byId
+    printProposalBreakdown_Detailed_byId,
+    getProposalJO
 };
 const ProposalService = {
     getProposals,
@@ -325,7 +341,8 @@ const ProposalService = {
     reviseProposal,
     createRevisedProposal,
     printProposalBreakdown_Simple_byId,
-    printProposalBreakdown_Detailed_byId
+    printProposalBreakdown_Detailed_byId,
+    getProposalJO
 };
 
 export default ProposalService;

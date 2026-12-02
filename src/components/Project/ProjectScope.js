@@ -110,7 +110,7 @@ function buildScopePayload({
   };
 }
 
-export default function ProjectScope({ projectId = 0, editable = true, projectStatus = '', projectLabel = '', onCompletedQtyUpdated }) {
+export default function ProjectScope({ projectId = 0, editable = true, projectStatus = '', projectLabel = '', onCompletedQtyUpdated, projectName, joNumber }) {
   const isOngoing = String(projectStatus || '').toUpperCase() === 'ONGOING';
 
   const [isCompletedQtyModalOpen, setIsCompletedQtyModalOpen] = useState(false);
@@ -678,6 +678,8 @@ export default function ProjectScope({ projectId = 0, editable = true, projectSt
         projectId={projectId}
         projectLabel={projectLabel}
         onClose={() => setIsBomModalOpen(false)}
+        projectName={projectName}
+        joNumber={joNumber}
       />
     </div>
   );

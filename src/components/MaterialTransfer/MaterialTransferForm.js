@@ -517,8 +517,8 @@ export default function MaterialTransferForm() {
     ) : null;
 
   const PrintButton = () => {
-    var lbl = (transferFromType === 'Warehouse' && transferToType === 'Project') ? "Print MRT" :
-                      (transferFromType === 'Project' && transferToType === 'Warehouse') ? "Print RIV" :
+    var lbl = (transferFromType === 'Warehouse' && transferToType === 'Project') ? "Print RIV" :
+                      (transferFromType === 'Project' && transferToType === 'Warehouse') ? "Print MRT" :
                       "Print Document"; 
 
     return isAllowed(PageName, 'r') && isReadOnly && formId ? 

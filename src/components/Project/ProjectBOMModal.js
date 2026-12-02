@@ -38,6 +38,8 @@ export default function ProjectBOMModal({
   projectId,
   projectLabel = '',
   onClose,
+  projectName,
+  joNumber,
 }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -102,7 +104,11 @@ export default function ProjectBOMModal({
     const tableStartY = drawPdfHeader(doc, {
       logoInfo,
       title: 'PROJECT BOM',
-      leftDetails: projectLabel ? [`Project: ${projectLabel}`] : [],
+      // leftDetails: projectLabel ? [`Project: ${projectLabel}`] : [],
+      leftDetails: [
+        `Project Name: ${projectName}`,
+        `JO Number: JO-${String(joNumber).padStart(6, "0")}`
+      ],
       rightDetails: [
         `Generated: ${new Date().toLocaleString()}`,
         `Total Items: ${rows.length}`,

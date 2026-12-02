@@ -21,6 +21,7 @@ import { FiBriefcase } from 'react-icons/fi';
 import { AccessContext } from '@/app/contextProviders/accessContext';
 import InvalidPage from '@/components/InvalidPage/page';
 import StatusBadge from '../ui/StatusBadge/StatusBadge';
+import { getProposalById, getProposalJO } from '@/services/Proposal';
 
 export default function ProjectDetails() {
   const PageName = 'Projects.Projects';
@@ -39,6 +40,7 @@ export default function ProjectDetails() {
   const toast = useToast();
   const router = useRouter();
 
+  const [proposal, setProposal] = useState(null);
   const searchParams = useSearchParams();
   const projectId = searchParams?.get ? searchParams.get('id') : null;
 
@@ -65,15 +67,27 @@ export default function ProjectDetails() {
         const res = await getProjectById(pid);
         if (res?.error) {
           toast.error('Failed to load project');
+          console.log(res.error);
         } else {
           const data = unwrap(res);
           if (mounted) {
             setProject(data || null);
             setForm(data ? { ...data } : {});
           }
+
+          const prop = await getProposalJO(data.proposalId);
+          if(prop?.error) {
+            toast.error('Failed to load project proposal info')
+          } else {
+            const data = unwrap(prop);
+            if(mounted) {
+              setProposal(data || null);
+            }
+          }
         }
+
       } catch (e) {
-        toast.error('Failed to load project');
+        toast.error(e.message);
       }
       setLoading(false);
     })();
@@ -375,6 +389,8 @@ export default function ProjectDetails() {
                     }
                   } catch (e) {}
                 }}
+                projectName={project.name}
+                joNumber={proposal?.JONumber}
               />}
 {activeTab === 'Expenses' && <ExpensesTab projectId={project.id} editable={canWrite && tabEditable('Expenses')} projectStatus={projectStatus} />}
 {activeTab === 'Trip Tickets' && <TripTicketTab projectId={project.id} editable={canWrite && tabEditable('Trip Tickets')} projectStatus={projectStatus} />}
