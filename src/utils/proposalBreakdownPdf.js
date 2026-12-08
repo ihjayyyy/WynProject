@@ -15,7 +15,27 @@ const money = (n) =>
     });
 
 const amountOf = (child) =>
-    Number(child.totalAmount) || Number(child.totalPrice) || Number(child.extendedCost) || 0;
+    Number((Number(child.totalAmount ?? child.totalPrice ?? child.extendedCost) || 0).toFixed(2));
+
+function effectiveUnitCost(amount, quantity) {
+    if (!quantity) return '-';
+
+    const unitCost = amount / quantity;
+    for (let digits = 2; digits <= 10; digits += 1) {
+        const rounded = Number(unitCost.toFixed(digits));
+        if (Number((rounded * quantity).toFixed(2)) === amount) {
+            return CURRENCY + rounded.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: digits,
+            });
+        }
+    }
+
+    return '~' + CURRENCY + unitCost.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 10,
+    });
+}
 
 function groupByScope(children = []) {
     const map = new Map();
@@ -34,8 +54,7 @@ function groupByScope(children = []) {
 
 export async function buildProposalBreakdownPdf(proposal, detailed) {
     const groups = groupByScope(proposal.children);
-    const grandTotal =
-        Number(proposal.proposalTotal) || groups.reduce((sum, group) => sum + group.total, 0);
+    const grandTotal = groups.reduce((sum, group) => sum + group.total, 0);
 
     const right = { halign: 'right' };
     const shaded = { fillColor: [243, 244, 246] };
@@ -57,16 +76,17 @@ export async function buildProposalBreakdownPdf(proposal, detailed) {
         );
 
         group.rows.forEach((row) => {
-            const quantity = `${Number(row.quantity) || 0} ${row.uom || ''}`.trim();
-            const computedUnitCost = row.unitCost * (1 + (row.laborPercentage/100)) * (1 + proposal.vatPercentage);
+            const quantityValue = Number(row.quantity) || 0;
+            const quantity = `${quantityValue} ${row.uom || ''}`.trim();
+            const amount = amountOf(row);
             body.push(
                 detailed
                     ? [
                         '',
                         row.name || '',
                         { content: quantity, styles: right },
-                        { content: money(computedUnitCost), styles: right },
-                        { content: money(computedUnitCost * Number(row.quantity)), styles: right },
+                        { content: effectiveUnitCost(amount, quantityValue), styles: right },
+                        { content: money(amount), styles: right },
                         '',
                     ]
                     : ['', row.name || '', { content: quantity, styles: right }, '']
