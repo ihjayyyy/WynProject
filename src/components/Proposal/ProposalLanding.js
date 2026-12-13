@@ -12,6 +12,7 @@ import { useToast } from '../ui/Toast/Toast';
 import ConfirmModal from '../ui/ConfirmModal/ConfirmModal';
 import { AccessContext } from '@/app/contextProviders/accessContext';
 import InvalidPage from '@/components/InvalidPage/page';
+import { formatProposalAmount, sumProposalAmounts } from '../../utils/proposalAmounts';
 
 const baseColumns = [
   // { header: 'Id', key: 'id' },,
@@ -24,7 +25,7 @@ const baseColumns = [
   { header: 'Contact', key: 'contactNumber' },
   { header: 'Total', key: 'proposalTotal',  render: (item) => (
     <div style={{ textAlign: 'right' }}>
-      {item.proposalTotal ? Number(item.proposalTotal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''}
+      {item.proposalTotal != null ? formatProposalAmount(item.proposalTotal) : ''}
     </div>
   )},
   { header: 'Status', key: 'proposalStatus', render: (item) => <StatusBadge status={item.proposalStatus} /> },
@@ -369,7 +370,7 @@ export default function ProposalLanding() {
       const proposalStatus = String(it?.proposalStatus || '').toLowerCase();
       return proposalStatus === 'won' || proposalStatus === 'win';
     }).length;
-    const totalValue = filteredItems.reduce((s, it) => s + (Number(it.proposalTotal) || 0), 0);
+    const totalValue = sumProposalAmounts(filteredItems.map((it) => it.proposalTotal));
     const draftCount = filteredItems.filter((it) => {
       const proposalStatus = String(it?.proposalStatus || '').toLowerCase();
       const isDraft = proposalStatus === 'draft';
@@ -395,7 +396,7 @@ export default function ProposalLanding() {
     }).length;
     return [
       { key: 'total', label: 'Total Proposals', number: total, change: `${wonCount} won`, isPositive: true },
-      { key: 'value', label: 'Total Value', number: totalValue, change: `PHP ${totalValue.toFixed(2)}`, isPositive: true },
+      { key: 'value', label: 'Total Value', number: totalValue, change: `PHP ${totalValue.toFixed(2)}`, isPositive: true, fractionDigits: 2 },
       {
         key: 'attention',
         label: 'Needs Attention',

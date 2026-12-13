@@ -10,30 +10,7 @@ import * as Yup from 'yup';
 
 import ItemModal from '../ItemDetails/itemModal';
 import { byTypeMaterials } from '../../services/Materials';
-
-// ─────────────────────────────────────────────────────────────────────────
-// VAT / amount computation (inlined — no separate file)
-// VAT is ALWAYS added on top of (material + margin of profit).
-// ─────────────────────────────────────────────────────────────────────────
-const round2 = (n) => Number((Number(n) || 0).toFixed(2));
-
-function computeAmounts({
-  materialBase,            // unitCost * qty - discount
-  laborPercentage = 0,     // whole number, e.g. 10
-  laborCostOverride = 0,   // used only when laborPercentage is 0
-  vatPercentage = 0,       // whole number, e.g. 12
-}) {
-  const material = round2(Math.max(0, Number(materialBase) || 0));
-  const pct = Number(laborPercentage) || 0;
-  const labor = pct > 0 ? round2((material * pct) / 100) : round2(laborCostOverride);
-  const subtotal = round2(material + labor);
-
-  const rate = (Number(vatPercentage) || 0) / 100;
-  const vat = round2(subtotal * rate);          // VAT on top
-  const totalAmount = round2(subtotal + vat);   // subtotal + VAT
-
-  return { materialCost: material, laborCost: labor, vat, totalAmount };
-}
+import { computeProposalAmounts as computeAmounts } from '../../utils/proposalAmounts';
 
 const DEFAULT_FORM = {
   id: 0,
@@ -664,6 +641,7 @@ export default function ProposalMaterialModal({
         name: 'unitCost',
         label: canEditFinance ? 'Price (Editable)' : 'Price',
         type: 'number',
+        decimalPlaces: 2,
         value:
           Number(calculatedForm.unitCost) || 0,
 
@@ -801,6 +779,7 @@ export default function ProposalMaterialModal({
         name: 'discount',
         label: canEditFinance ? 'Discount (Editable)' : 'Discount',
         type: 'number',
+        decimalPlaces: 2,
 
         value:
           Number(calculatedForm.discount) || 0,
@@ -836,6 +815,7 @@ export default function ProposalMaterialModal({
         name: 'vat',
         label: 'VAT',
         type: 'number',
+        decimalPlaces: 2,
         value:
           Number(calculatedForm.vat) || 0,
         readonly: true,
@@ -845,6 +825,7 @@ export default function ProposalMaterialModal({
 
       {
         name: 'materialCost',
+        decimalPlaces: 2,
 
         label:
           materialCategory === 'Tool'
@@ -908,6 +889,7 @@ export default function ProposalMaterialModal({
         name: 'laborCost',
         label: 'Margin of Profit',
         type: 'number',
+        decimalPlaces: 2,
         readonly: true,
         value:
           Number(calculatedForm.laborCost) || 0,
@@ -921,6 +903,7 @@ export default function ProposalMaterialModal({
         name: 'totalAmount',
         label: 'Total Amount',
         type: 'number',
+        decimalPlaces: 2,
 
         value:
           Number(calculatedForm.totalAmount) ||

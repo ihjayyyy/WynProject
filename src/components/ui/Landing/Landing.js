@@ -225,7 +225,7 @@ export default function Landing({
       ) : (
         <div className={styles.statsSection} style={statsGridStyle}>
           {stats.map((s) => (
-            <StatsCard key={s.key} number={s.number} label={s.label} change={s.change} isPositive={s.isPositive} />
+            <StatsCard key={s.key} number={s.number} label={s.label} change={s.change} isPositive={s.isPositive} fractionDigits={s.fractionDigits} />
           ))}
         </div>
       )}

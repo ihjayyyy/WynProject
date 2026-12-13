@@ -7,10 +7,17 @@ export default function StatsCard({
   label, 
   change, 
   isPositive = true,
-  className = '' 
+  className = '',
+  fractionDigits,
 }) {
   const formatNumber = (val) => {
     if (val === null || val === undefined) return '';
+    if (fractionDigits != null && Number.isFinite(Number(val))) {
+      return Number(val).toLocaleString(undefined, {
+        minimumFractionDigits: fractionDigits,
+        maximumFractionDigits: fractionDigits,
+      });
+    }
     // If already a non-empty string, return as-is
     if (typeof val === 'string') {
       const trimmed = val.trim();

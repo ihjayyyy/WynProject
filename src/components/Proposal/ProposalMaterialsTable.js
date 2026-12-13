@@ -6,30 +6,7 @@ import { FiPlus, FiEdit2, FiTrash2 } from 'react-icons/fi';
 import ProposalScopeModal from './ProposalScopeModal';
 import ProposalMaterialModal from './ProposalMaterialModal';
 import ConfirmModal from '../ui/ConfirmModal/ConfirmModal';
-
-// ─────────────────────────────────────────────────────────────────────────
-// VAT / amount computation (inlined — no separate file)
-// VAT is ALWAYS added on top of (material + margin of profit).
-// ─────────────────────────────────────────────────────────────────────────
-const round2 = (n) => Number((Number(n) || 0).toFixed(2));
-
-function computeAmounts({
-  materialBase,
-  laborPercentage = 0,
-  laborCostOverride = 0,
-  vatPercentage = 0,
-}) {
-  const material = round2(Math.max(0, Number(materialBase) || 0));
-  const pct = Number(laborPercentage) || 0;
-  const labor = pct > 0 ? round2((material * pct) / 100) : round2(laborCostOverride);
-  const subtotal = round2(material + labor);
-
-  const rate = (Number(vatPercentage) || 0) / 100;
-  const vat = round2(subtotal * rate);          // VAT on top
-  const totalAmount = round2(subtotal + vat);   // subtotal + VAT
-
-  return { materialCost: material, laborCost: labor, vat, totalAmount };
-}
+import { computeProposalAmounts as computeAmounts, formatProposalAmount, sumProposalAmounts } from '../../utils/proposalAmounts';
 
 function formatDate(v) {
   if (!v) return '';
@@ -97,15 +74,15 @@ export default function ProposalMaterialsTable({
       );
     } },
     { header: 'Type', key: 'materialType', width: '100px' },
-    { header: 'Unit Cost', key: 'unitCost', align: 'right', width: '120px', render: (it) => (((it && it.isTotalRow) || it.unitCost === '' || it.unitCost == null) ? '' : Number(it.unitCost).toLocaleString()) },
+    { header: 'Unit Cost', key: 'unitCost', align: 'right', width: '120px', render: (it) => (((it && it.isTotalRow) || it.unitCost === '' || it.unitCost == null) ? '' : formatProposalAmount(it.unitCost)) },
     { header: 'UoM', key: 'uom', width: '80px' },
     { header: 'Proposed Quantity', key: 'quantity', align: 'right', width: '80px' },
     { header: 'Margin Quantity', key: 'marginQuantity', align: 'right', width: '80px' },
 
-    { header: 'Material Cost', key: 'materialCost', align: 'right', width: '140px', render: (it) => Number(it.materialCost || 0).toLocaleString() },
-    { header: 'Margin of Profit', key: 'laborCost', align: 'right', width: '120px', render: (it) => Number(it.laborCost || 0).toLocaleString() },
-    { header: 'Vat', key: 'vat', align: 'right', width: '100px', render: (it) => Number(it.vat || 0).toLocaleString() },
-    { header: 'Total', key: 'totalPrice', align: 'right', width: '140px', render: (it) => Number(it.totalPrice || it.totalAmount || 0).toLocaleString() },
+    { header: 'Material Cost', key: 'materialCost', align: 'right', width: '140px', render: (it) => formatProposalAmount(it.materialCost) },
+    { header: 'Margin of Profit', key: 'laborCost', align: 'right', width: '120px', render: (it) => formatProposalAmount(it.laborCost) },
+    { header: 'Vat', key: 'vat', align: 'right', width: '100px', render: (it) => formatProposalAmount(it.vat) },
+    { header: 'Total', key: 'totalPrice', align: 'right', width: '140px', render: (it) => formatProposalAmount(it.totalPrice || it.totalAmount) },
   ];
 
   if (editable) {
@@ -131,9 +108,10 @@ export default function ProposalMaterialsTable({
   const data = [];
   groupKeys.forEach((scope) => {
     const rows = groups[scope];
-    const materialTotal = rows.reduce((s, r) => s + (Number(r.materialCost) || 0), 0);
-    const laborTotal = rows.reduce((s, r) => s + (Number(r.laborCost) || 0), 0);
-    const totalPrice = rows.reduce((s, r) => s + (Number(r.totalPrice || r.totalAmount) || 0), 0);
+    const materialTotal = sumProposalAmounts(rows.map((r) => r.materialCost));
+    const laborTotal = sumProposalAmounts(rows.map((r) => r.laborCost));
+    const vatTotal = sumProposalAmounts(rows.map((r) => r.vat));
+    const totalPrice = sumProposalAmounts(rows.map((r) => r.totalPrice || r.totalAmount));
 
     data.push({
       id: `${scope}-header`,
@@ -173,7 +151,7 @@ export default function ProposalMaterialsTable({
     });
 
     if (!isAdmin) {
-      data.push({ id: `${scope}-total`, isTotalRow: true, code: '', name: '', quantity: '', unitCost: '', materialCost: materialTotal, laborCost: laborTotal, totalPrice: totalPrice });
+      data.push({ id: `${scope}-total`, isTotalRow: true, code: '', name: '', quantity: '', unitCost: '', materialCost: materialTotal, laborCost: laborTotal, vat: vatTotal, totalPrice: totalPrice });
     }
   });
 

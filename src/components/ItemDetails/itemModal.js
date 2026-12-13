@@ -44,6 +44,7 @@ const ItemModal = ({
   }
 
   const [itemFields, setFields] = useState([]);
+  const [focusedDecimalField, setFocusedDecimalField] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const hasHydratedOnOpenRef = useRef(false);
 
@@ -248,7 +249,18 @@ const ItemModal = ({
                     type="number"
                     step="0.01"
                     placeholder="Enter value"
-                    value={item.value ?? 0}
+                    value={item.decimalPlaces != null && focusedDecimalField !== item.name
+                      ? Number(item.value || 0).toLocaleString('en-US', {
+                        useGrouping: false,
+                        minimumFractionDigits: item.decimalPlaces,
+                        maximumFractionDigits: item.decimalPlaces,
+                      })
+                      : item.value ?? 0}
+                    onFocus={() => item.decimalPlaces != null && setFocusedDecimalField(item.name)}
+                    onBlur={(e) => {
+                      setFocusedDecimalField(null);
+                      register(item.name).onBlur(e);
+                    }}
                     onChange={(e) => { handleChange(e, item) }}
                   />
                 ) : item.type === "select" ? (

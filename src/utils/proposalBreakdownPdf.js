@@ -4,6 +4,7 @@ import {
     drawPdfHeader,
     renderPdfTable,
 } from './pdfTemplate';
+import { roundProposalAmount, sumProposalAmounts } from './proposalAmounts';
 
 const CURRENCY = 'PHP ';
 
@@ -28,14 +29,14 @@ function groupByScope(children = []) {
     return Array.from(map.entries()).map(([scope, rows]) => ({
         scope,
         rows,
-        total: rows.reduce((sum, row) => sum + amountOf(row), 0),
+        total: sumProposalAmounts(rows.map(amountOf)),
     }));
 }
 
 export async function buildProposalBreakdownPdf(proposal, detailed) {
     const groups = groupByScope(proposal.children);
     const grandTotal =
-        Number(proposal.proposalTotal) || groups.reduce((sum, group) => sum + group.total, 0);
+        Number(proposal.proposalTotal) || sumProposalAmounts(groups.map((group) => group.total));
 
     const right = { halign: 'right' };
     const shaded = { fillColor: [243, 244, 246] };
@@ -58,7 +59,7 @@ export async function buildProposalBreakdownPdf(proposal, detailed) {
 
         group.rows.forEach((row) => {
             const quantity = `${Number(row.quantity) || 0} ${row.uom || ''}`.trim();
-            const computedUnitCost = row.unitCost * (1 + (row.laborPercentage/100)) * (1 + proposal.vatPercentage);
+            const computedUnitCost = roundProposalAmount(row.unitCost * (1 + (row.laborPercentage/100)) * (1 + proposal.vatPercentage));
             body.push(
                 detailed
                     ? [
@@ -66,7 +67,7 @@ export async function buildProposalBreakdownPdf(proposal, detailed) {
                         row.name || '',
                         { content: quantity, styles: right },
                         { content: money(computedUnitCost), styles: right },
-                        { content: money(computedUnitCost * Number(row.quantity)), styles: right },
+                        { content: money(roundProposalAmount(computedUnitCost * Number(row.quantity))), styles: right },
                         '',
                     ]
                     : ['', row.name || '', { content: quantity, styles: right }, '']

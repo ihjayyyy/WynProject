@@ -24,30 +24,7 @@ import formStyles from './ProposalForm.module.scss';
 import ProposalBOMModal from './ProposalBOMModal';
 import { useConfirmModal } from '@/app/contextProviders/confirmModalContext';
 import DropdownAction from '../ui/DropdownAction/DropdownAction';
-
-// ─────────────────────────────────────────────────────────────────────────
-// VAT / amount computation (inlined — no separate file)
-// VAT is ALWAYS added on top of (material + margin of profit).
-// ─────────────────────────────────────────────────────────────────────────
-const round2 = (n) => Number((Number(n) || 0).toFixed(2));
-
-function computeAmounts({
-  materialBase,            // unitCost * qty - discount
-  laborPercentage = 0,     // whole number, e.g. 10
-  laborCostOverride = 0,   // used only when laborPercentage is 0
-  vatPercentage = 0,       // whole number, e.g. 12
-}) {
-  const material = round2(Math.max(0, Number(materialBase) || 0));
-  const pct = Number(laborPercentage) || 0;
-  const labor = pct > 0 ? round2((material * pct) / 100) : round2(laborCostOverride);
-  const subtotal = round2(material + labor);
-
-  const rate = (Number(vatPercentage) || 0) / 100;
-  const vat = round2(subtotal * rate);          // VAT on top
-  const totalAmount = round2(subtotal + vat);   // subtotal + VAT
-
-  return { materialCost: material, laborCost: labor, vat, totalAmount };
-}
+import { computeProposalAmounts as computeAmounts, formatProposalAmount, roundProposalAmount, sumProposalAmounts } from '../../utils/proposalAmounts';
 
 // A customer marked NON-VAT still defaults the VAT % to 0.
 // (Adjust the comparison if your customer records use a different label.)
@@ -437,12 +414,11 @@ export default function ProposalForm() {
   // since materialCost alone does not include VAT.
   const totals = React.useMemo(() => {
     const rows = (childrenState || []).filter((c) => !c || !c.__isScope);
-    const materialCostTotal = rows.reduce((s, r) => s + (Number(r.materialCost) || 0), 0);
-    const laborCostTotal = rows.reduce((s, r) => s + (Number(r.laborCost) || 0), 0);
-    const proposalTotal = rows.reduce(
-      (s, r) => s + (Number(r.totalAmount) || ((Number(r.materialCost) || 0) + (Number(r.laborCost) || 0))),
-      0
-    );
+    const materialCostTotal = sumProposalAmounts(rows.map((r) => r.materialCost));
+    const laborCostTotal = sumProposalAmounts(rows.map((r) => r.laborCost));
+    const proposalTotal = sumProposalAmounts(rows.map((r) =>
+      Number(r.totalAmount) || sumProposalAmounts([r.materialCost, r.laborCost])
+    ));
     return { materialCostTotal, laborCostTotal, proposalTotal };
   }, [childrenState]);
 
@@ -648,13 +624,14 @@ export default function ProposalForm() {
     { name: 'spacer-7b', type: 'spacer', span: 'span1' },
     (isReadOnly ? {
       name: 'materialCostTotal', label: 'Material Cost Total', type: 'custom', span: 'span1',
+      readOnlyDisplay: () => formatProposalAmount(totals.materialCostTotal),
       render: ({ values, setValues }) => {
         const v = Number(values.materialCostTotal) || 0;
         if (v !== totals.materialCostTotal) setValues({ ...values, materialCostTotal: totals.materialCostTotal });
         return (
           <div className={inputStyles.field}>
             <label>Material Cost Total</label>
-            <Input id="materialCostTotal" value={totals.materialCostTotal} readOnly />
+            <Input id="materialCostTotal" value={formatProposalAmount(totals.materialCostTotal)} readOnly />
           </div>
         );
       },
@@ -664,13 +641,14 @@ export default function ProposalForm() {
     { name: 'spacer-11', type: 'spacer', span: 'span1' },
     (isReadOnly ? {
       name: 'laborCostTotal', label: 'Margin of Profit Total', type: 'custom', span: 'span1',
+      readOnlyDisplay: () => formatProposalAmount(totals.laborCostTotal),
       render: ({ values, setValues }) => {
         const v = Number(values.laborCostTotal) || 0;
         if (v !== totals.laborCostTotal) setValues({ ...values, laborCostTotal: totals.laborCostTotal });
         return (
           <div className={inputStyles.field}>
             <label>Margin of Profit Total</label>
-            <Input id="laborCostTotal" value={totals.laborCostTotal} readOnly />
+            <Input id="laborCostTotal" value={formatProposalAmount(totals.laborCostTotal)} readOnly />
           </div>
         );
       },
@@ -679,13 +657,14 @@ export default function ProposalForm() {
     { name: 'description', label: 'Description', type: 'textarea', span: 'span2', readOnly: isReviseMode },
     (isReadOnly ? {
       name: 'proposalTotal', label: 'Proposal Total', type: 'custom', span: 'span1',
+      readOnlyDisplay: () => formatProposalAmount(totals.proposalTotal),
       render: ({ values, setValues }) => {
         const v = Number(values.proposalTotal) || 0;
         if (v !== totals.proposalTotal) setValues({ ...values, proposalTotal: totals.proposalTotal });
         return (
           <div className={inputStyles.field}>
             <label>Proposal Total</label>
-            <Input id="proposalTotal" value={totals.proposalTotal} readOnly />
+            <Input id="proposalTotal" value={formatProposalAmount(totals.proposalTotal)} readOnly />
           </div>
         );
       },
@@ -777,16 +756,16 @@ export default function ProposalForm() {
     uom: c.uom || '',
     unitCost: Number(c.unitCost) || 0,
     quantity: Number(c.quantity) || 0,
-    vat: Number(c.vat) || 0,
-    materialCost: Number(c.materialCost) || 0,
+    vat: roundProposalAmount(c.vat),
+    materialCost: roundProposalAmount(c.materialCost),
     margin: Number(c.margin) || 0,
     discount: Number(c.discount) || 0,
-    laborCost: Number(c.laborCost) || 0,
-    extendedCost: Number(c.extendedCost) || 0,
+    laborCost: roundProposalAmount(c.laborCost),
+    extendedCost: roundProposalAmount(c.extendedCost),
     scopeDuration: Number(c.scopeDuration) || 0,
-    totalAmount: Number(c.totalAmount) || 0,
+    totalAmount: roundProposalAmount(c.totalAmount),
     isAssembly: Boolean(c.isAssembly),
-    totalPrice: Number(c.totalPrice) || 0,
+    totalPrice: roundProposalAmount(c.totalPrice),
     forecastedStartDate: formatPayloadDate(c.forecastedStartDate, false),
     forecastedEndDate: formatPayloadDate(c.forecastedEndDate, false),
     scopeOfWork: c.scopeOfWork || '',
