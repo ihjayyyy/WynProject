@@ -44,7 +44,11 @@ const ItemModal = ({
   }
 
   const [itemFields, setFields] = useState([]);
-  const [focusedDecimalField, setFocusedDecimalField] = useState(null);
+  // Name of the numeric field currently being edited, and the raw text the
+  // user has typed into it. While a field is focused we render the raw text
+  // (never a reformatted value) so the caret doesn't jump to the end.
+  const [focusedNumberField, setFocusedNumberField] = useState(null);
+  const [rawInput, setRawInput] = useState('');
   const [isDirty, setIsDirty] = useState(false);
   const hasHydratedOnOpenRef = useRef(false);
 
@@ -56,6 +60,8 @@ const ItemModal = ({
   useEffect(() => {
     if (!isOpen) {
       hasHydratedOnOpenRef.current = false;
+      setFocusedNumberField(null);
+      setRawInput('');
     }
   }, [isOpen]);
 
@@ -207,6 +213,66 @@ const ItemModal = ({
     });
   }, [isOpen, itemFields]);
 
+  // Value shown in a number/currency input.
+  // - Focused: exactly what the user typed (no reformatting, so the caret stays put).
+  // - Not focused: formatted to `decimalPlaces` if configured, else the raw value.
+  const getNumberDisplayValue = (item) => {
+    if (focusedNumberField === item.name) return rawInput;
+    if (item.decimalPlaces != null) {
+      return Number(item.value || 0).toLocaleString('en-US', {
+        useGrouping: false,
+        minimumFractionDigits: item.decimalPlaces,
+        maximumFractionDigits: item.decimalPlaces,
+      });
+    }
+    return item.value ?? 0;
+  };
+
+  const renderNumberInput = (item) => {
+    const reg = register(item.name);
+    // Whole numbers only when the field asks for it (integer: true or step: 1).
+    const integerOnly = Boolean(item.integer) || item.step === 1;
+    return (
+      <Input
+        label={item.label}
+        name={reg.name}
+        ref={reg.ref}
+        readOnly={item.readonly}
+        type="text"
+        inputMode={integerOnly ? 'numeric' : 'decimal'}
+        autoComplete="off"
+        placeholder="Enter value"
+        value={getNumberDisplayValue(item)}
+        onFocus={() => {
+          setFocusedNumberField(item.name);
+          // Start from the plain number; empty when zero so typing replaces it.
+          setRawInput(
+            item.value === 0 || item.value === '' || item.value == null
+              ? ''
+              : String(item.value)
+          );
+        }}
+        onBlur={(e) => {
+          setFocusedNumberField(null);
+          reg.onBlur(e);
+        }}
+        onChange={(e) => {
+          const text = e.target.value;
+          // Ignore anything that isn't a (partial) number, e.g. letters.
+          const allowed = integerOnly ? /^-?\d*$/ : /^-?\d*\.?\d*$/;
+          if (!allowed.test(text)) return;
+          setRawInput(text);
+          // "", "-", "." are valid while typing but not numbers yet.
+          const isNumeric = text !== '' && !Number.isNaN(Number(text));
+          handleChange(
+            { target: { type: 'number', name: item.name, value: isNumeric ? text : '' } },
+            item
+          );
+        }}
+      />
+    );
+  };
+
   // Fields flagged `info: true` are rendered as a read-only summary block
   // at the top of the modal (e.g. material code/name for Material Received)
   // instead of as an editable input further down.
@@ -242,27 +308,7 @@ const ItemModal = ({
             item.hidden || item.info ? null : (
               <div key={item.name} className={modalstyle.fieldContainer}>
                 {item.type === "currency" || item.type === "number" ? (
-                  <Input
-                    label={item.label}
-                    {...register(item.name)}
-                    readOnly={item.readonly}
-                    type="number"
-                    step="0.01"
-                    placeholder="Enter value"
-                    value={item.decimalPlaces != null && focusedDecimalField !== item.name
-                      ? Number(item.value || 0).toLocaleString('en-US', {
-                        useGrouping: false,
-                        minimumFractionDigits: item.decimalPlaces,
-                        maximumFractionDigits: item.decimalPlaces,
-                      })
-                      : item.value ?? 0}
-                    onFocus={() => item.decimalPlaces != null && setFocusedDecimalField(item.name)}
-                    onBlur={(e) => {
-                      setFocusedDecimalField(null);
-                      register(item.name).onBlur(e);
-                    }}
-                    onChange={(e) => { handleChange(e, item) }}
-                  />
+                  renderNumberInput(item)
                 ) : item.type === "select" ? (
                   <div className={inputStyles.field}>
                     <label>{item.label}</label>
